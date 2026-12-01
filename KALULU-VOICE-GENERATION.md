@@ -206,8 +206,8 @@ to 11.3 s with no code change.
 
 ### Texts and levels used for `penguin_intro` / `help` / `end`
 
-Translated from the French recordings (transcribed by ear — see
-[You cannot transcribe audio here](#you-cannot-transcribe-audio-here)). `fr_FR` already
+Translated from the French recordings (transcribed by ear, before
+[transcription](#transcribing-an-existing-line) was set up). `fr_FR` already
 had all three and was left untouched.
 
 French, for reference. Note the intro is the help line plus one closing phrase:
@@ -266,19 +266,54 @@ range the other help lines occupy.
 
 ---
 
-## You cannot transcribe audio here
+## Transcribing an existing line
 
-There is no speech-to-text tool on this machine, and Claude Code cannot listen to a
-file. So when an existing line has to be translated, **the text has to come from a
-person who plays the file** — that is how the `penguin_*` lines were done.
+**Never write or translate a line from the code alone: transcribe what the file
+actually says first.** The French `penguin_help` says *"avec ton doigt, montre au
+pingouin les lettres silencieuses"*, while the code calls the handler
+`_on_snowball_thrown`; a line written from the code would have been about throwing
+snowballs. And on 2026-12-01 a teacher reported the boss minigame talking about
+flags: every `boss_*` line in every pack turned out to be the retired `fish`
+minigame's, renamed in `7b249e5d` without being re-recorded. No check compares a
+file's words with the screen, so only a transcription finds that.
 
-It matters: the French `penguin_help` says *"avec ton doigt, montre au pingouin les
-lettres silencieuses"*, while the code calls the handler `_on_snowball_thrown`. Writing
-the line from the code alone would have produced an instruction about throwing
-snowballs that the French never mentions.
+Claude Code cannot listen to a file, but it can run **whisper.cpp** locally, with a
+multilingual model. It is per machine and nothing about it is committed:
 
-Homebrew is installed, so `brew install whisper-cpp` plus a multilingual model would
-lift this limitation permanently. Worth doing before the next batch of translations.
+```bash
+git clone --depth 1 --branch v1.8.2 https://github.com/ggml-org/whisper.cpp.git ~/.local/src/whisper.cpp
+cd ~/.local/src/whisper.cpp
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DWHISPER_BUILD_TESTS=OFF -DWHISPER_SDL2=OFF
+cmake --build build -j 8 --target whisper-cli
+
+mkdir -p ~/.local/share/whisper
+curl -L -o ~/.local/share/whisper/ggml-small.bin \
+     https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin
+shasum -a 1 ~/.local/share/whisper/ggml-small.bin   # 55356645c2b361a969dfd0ef2c5a50d530afd8d5
+```
+
+Then, per file (whisper reads 16 kHz mono WAV):
+
+```bash
+ffmpeg -loglevel error -y -i in.mp3 -ar 16000 -ac 1 -c:a pcm_s16le /tmp/in.wav
+~/.local/src/whisper.cpp/build/bin/whisper-cli -ng -l fr -nt -np \
+    -m ~/.local/share/whisper/ggml-small.bin -f /tmp/in.wav
+```
+
+`-l` is `fr`, `es` or `pt`. Skip `es_UY` (a copy of `es_AR`, see below) and
+`*_help` files that duplicate their `*_intro`.
+
+- **`-ng` is not optional on an Intel Mac.** The Metal backend returns garbage there
+  — `the`, `and`, a quote mark — even on whisper.cpp's own `samples/jfk.wav`. Check
+  that sample first on a new machine: it must come out as the Kennedy sentence.
+- **Do not `brew install whisper.cpp` on an Intel Mac.** Homebrew no longer ships
+  Intel bottles, so it sets out to build ~17 formulae from source, LLVM and Rust
+  among them, and to upgrade Node. Building whisper.cpp alone takes about a minute.
+- **macOS's own recognition is not an alternative here**: `SFSpeechRecognizer`
+  refuses while Siri and Dictation are disabled, and macOS 26's `SpeechTranscriber`
+  has no locale assets installed.
+- `ggml-small` is accurate on these lines, but it misspells the name: *Calulu*,
+  *Calolou*. Read the text, do not paste it blindly.
 
 ---
 

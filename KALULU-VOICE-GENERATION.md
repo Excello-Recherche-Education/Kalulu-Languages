@@ -277,8 +277,12 @@ lettres silencieuses"*, while the code calls the handler `_on_snowball_thrown`. 
 the line from the code alone would have produced an instruction about throwing
 snowballs that the French never mentions.
 
-Homebrew is installed, so `brew install whisper-cpp` plus a multilingual model would
-lift this limitation permanently. Worth doing before the next batch of translations.
+A machine can be set up to transcribe locally with whisper.cpp and a multilingual
+model; nothing in this repository provides it. Inside Kalulu-Main,
+`docs/TRANSCRIPTION.md` explains how, and a gitignored `transcription.md` at its root
+says whether the machine at hand has been set up. **Not with `brew install whisper-cpp`
+on an Intel Mac**: Homebrew no longer ships Intel bottles, so it tries to build LLVM and
+Rust from source — whisper.cpp is built from source on its own instead.
 
 ---
 

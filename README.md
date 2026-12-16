@@ -4,13 +4,19 @@ Language packs used by the [Kalulu](https://github.com/Excello-Recherche-Educati
 
 ## Available languages
 
-| Folder | Language | Graphemes | Words | Sentences | Sounds | Tracing |
-|--------|----------|-----------|-------|-----------|--------|---------|
-| `fr_FR` | French (France) | 118 | 2,495 | 254 | 3,436 | 78 |
-| `es_AR` | Spanish (Argentina) | — | — | — | 1,747 | 66 |
-| `es_CO` | Spanish (Colombia) | — | — | — | 1,644 | 66 |
-| `es_UY` | Spanish (Uruguay) | — | — | — | 1,747 | 66 |
-| `pt_BR` | Portuguese (Brazil) | — | — | — | 2,202 | 88 |
+| Folder | Language | Lessons | GPs | Words | Sentences | Sounds | Tracing |
+|--------|----------|---------|-----|-------|-----------|--------|---------|
+| `fr_FR` | French (France) | 60 | 118 | 2,503 | 254 | 3,444 | 78 |
+| `es_AR` | Spanish (Argentina) | 37 | 45 | 1,622 | 280 | 1,803 | 66 |
+| `es_CO` | Spanish (Colombia) | 37 | 45 | 1,622 | 280 | 1,700 | 66 |
+| `es_UY` | Spanish (Uruguay) | 37 | 45 | 1,622 | 280 | 1,803 | 66 |
+| `pt_BR` | Portuguese (Brazil) | 59 | 89 | 1,670 | 460 | 2,262 | 88 |
+
+Counted on `main` on 2026-12-16. *GPs* are the grapheme-phoneme correspondences
+(rows of `GPs`). *Words* and *Sentences* are those the game uses: the
+booklet-only entries the printed reading booklets add are not counted. *Sounds*
+are the MP3 files in `language_sounds/`, Kalulu's voice lines included; *Tracing*
+the CSV files in `tracing_data/`.
 
 ## Language pack structure
 
@@ -22,6 +28,7 @@ Each `<locale>` folder follows the same layout:
 ├── summary.txt              # Human-readable lesson-by-lesson summary (words, syllables, sentences)
 ├── version.txt              # ISO 8601 UTC timestamp of the last change to this pack
 ├── language_sounds/         # Audio files (MP3) — words, phonemes, syllables
+│   └── kalulu/              # Kalulu's voice lines (see below)
 ├── tracing_data/            # Letter tracing data (CSV coordinate paths)
 │   └── <letter>_lower.csv, <letter>_upper.csv
 └── look_and_learn/          # Multimedia assets for the "look and learn" activity
@@ -29,6 +36,11 @@ Each `<locale>` folder follows the same layout:
     ├── sounds/              # GP sounds (MP3)
     └── video/               # GP videos (OGV)
 ```
+
+A pack may also have a `booklet_images/` folder (only `fr_FR` has one today):
+pictures of the pack's own that the teacher's booklet shows before a chapter.
+The game never receives it — neither the published ZIP nor the release ZIP
+contains it.
 
 ## Fonts
 
@@ -45,30 +57,33 @@ repository, which every Kalulu repository that uses a font mounts instead of
 keeping a copy (since 2026-11-22). Clone with `--recurse-submodules`, or run
 `git submodule update --init` afterwards, or `fonts/` is empty. A font is
 changed or added in Kalulu-Fonts, then this pointer is moved in a pull request
-here.
+here. Dependabot (`.github/dependabot.yml`) checks `fonts/` against Kalulu-Fonts'
+`main` every day and opens that pull request by itself; merging it stays a
+decision.
 
 ## SQLite database (`language.db`)
 
 The database contains 21 tables describing the pedagogical progression. Its exact
 structure, who reads which part of it, and the rules the data must follow are in
-[SCHEMA.md](SCHEMA.md) (schema version 5, [`schema/v5.sql`](schema/v5.sql)).
+[SCHEMA.md](SCHEMA.md) (schema version 7, [`schema/v7.sql`](schema/v7.sql); every
+pack's `PRAGMA user_version` is 7).
 
 | Table | Description |
 |-------|-------------|
 | `GPs` | Grapheme-phoneme correspondences (grapheme, phoneme, vowel/consonant type, exception flag) |
 | `Lessons` | Numbered lessons (60 in `fr_FR`) |
 | `GPsInLessons` | GP ↔ lesson association (which GP is introduced in which lesson) |
-| `Words` | Vocabulary words with a reading flag and a booklet-only flag |
+| `Words` | Vocabulary words with a reading flag, a booklet-only flag and an uppercase flag (printed in capitals in the booklets) |
 | `GPsInWords` | GP breakdown of each word with position |
-| `Syllables` | Syllables available for exercises |
+| `Syllables` | Syllables available for exercises, with the same three flags |
 | `GPsInSyllables` | GP breakdown of each syllable with position |
-| `Sentences` | Sentences composed of vocabulary words |
+| `Sentences` | Sentences composed of vocabulary words, with the same three flags |
 | `WordsInSentences` | Word ↔ sentence association with position |
 | `Pseudowords` | Pseudowords generated from real words (decoding exercises) |
 | `LessonsExercises` | The one to three minigames of each lesson (`0` = no minigame in that slot) |
 | `ExerciseTypes` | Exercise type reference table |
 | `LettersTracingData` | Unused and empty in every pack: letter tracings live in `tracing_data/` |
-| `BookletSettings`, `BookletChapters`, `BookletChapterGPs`, `BookletSentences`, `BookletEntries`, `BookletStories` | What the printed reading booklets ([Kalulu-Booklets](https://github.com/Excello-Recherche-Education/Kalulu-Booklets)) contain, chapter by chapter |
+| `BookletSettings`, `BookletChapters`, `BookletChapterGPs`, `BookletSentences`, `BookletEntries`, `BookletStories` | What the printed reading booklets ([Kalulu-Booklets](https://github.com/Excello-Recherche-Education/Kalulu-Booklets)) contain, chapter by chapter, and which series (script, cursive) and versions a language prints |
 | `BookletFonts`, `BookletImages` | Fonts the booklets may print with instead of the default ones (from `fonts/`), and pictures of the pack's own the teacher's booklet may show before a chapter (from the pack's `booklet_images/`, which the game never receives) |
 
 ## Other files
@@ -80,11 +95,15 @@ Until 2026-10-29 each pack also carried four CSV lists, `gp_list.csv`, `words_li
 
 ## How language packs are used
 
-Language packs are consumed in two ways:
+Language packs are consumed in four ways ([SCHEMA.md](SCHEMA.md#who-reads-and-writes-it) lists which tables each program reads):
 
 1. **By the Godot frontend** — downloaded as a ZIP archive via a presigned S3 URL provided by the backend. The game loads `language.db` and the audio/visual assets to drive the exercises.
 
 2. **By the Language Lambda** — when an updated pack is uploaded to S3, the `Kalulu-Language-Lambda` extracts `language.db`, distributes the lessons across 20 gardens, and updates the backend's MySQL tables (DEV + PROD).
+
+3. **By the booklet generator** — [Kalulu-Booklets](https://github.com/Excello-Recherche-Education/Kalulu-Booklets) prints the reading booklets from its own pinned checkout of this repository (a submodule), `fonts/` and `booklet_images/` included.
+
+4. **By the Languages Checker** — [Kalulu-Languages-Checker](https://github.com/Excello-Recherche-Education/Kalulu-Languages-Checker), the web tool volunteer testers review the recordings with, downloads a copy of the pack put by hand in the bucket's `Languages-Checker/` folder (see below).
 
 ## Publishing to the app
 
@@ -99,15 +118,15 @@ puts it there, and is the only way it gets there:
 
 The workflow validates the packs again, checks that every media file was fetched
 from LFS, builds each ZIP in the layout the app and the Language Lambda read (one
-top-level `<locale>/` folder), and uploads it with its SHA-256, which S3 verifies. Each object
+top-level `<locale>/` folder, without `booklet_images/`), and uploads it with its SHA-256, which S3 verifies. Each object
 records the commit and the run it came from, and the bucket keeps every previous
 version.
 
 **A pack that has not changed since it was last published is skipped**, so `all` is
 safe to run: an upload changes the object's date, which makes every device download
 the pack again, and runs the Language Lambda. "Changed" means the content of the
-`<locale>/` folder (its git tree, stored on the object as a fingerprint), not the
-ZIP, which differs on every run. Tick *force* to upload unchanged packs anyway. The
+`<locale>/` folder (its git tree, `booklet_images/` left out, stored on the object
+as a fingerprint), not the ZIP, which differs on every run. Tick *force* to upload unchanged packs anyway. The
 run summary says, pack by pack, what was uploaded or skipped and why; a dry run says
 what would be.
 
@@ -121,16 +140,29 @@ touched: copying a pack there stays a manual step.
 ## Releases
 
 The **Release Language Packs** workflow, run by hand, zips every locale folder
-(matching the `xx_XX` pattern) and attaches the ZIPs to a new GitHub Release. A
-release is an archive for people; it reaches neither the app nor the testers.
+(matching the `xx_XX` pattern, without its `booklet_images/`) and attaches the ZIPs
+to a new GitHub Release tagged `v<date>-<commit>`. A release is an archive for
+people; it reaches neither the app nor the testers.
 
-Each language pack can be downloaded from the [Releases page](../../releases). The latest packs are always available at:
+Each language pack can be downloaded from the [Releases page](../../releases).
+Releases are made by hand, not on every change, so the latest one can be much older
+than `main`: check its date before relying on it. Its packs are at:
 
 ```
 https://github.com/Excello-Recherche-Education/Kalulu-Languages/releases/latest/download/<locale>.zip
 ```
 
 For example: `.../releases/latest/download/fr_FR.zip`
+
+## Checks on pull requests
+
+Every pull request into `main` runs these workflows:
+
+| Workflow | What it does |
+|----------|--------------|
+| **Validate Language Packs** | Checks every `language.db` against the schema and the rules in SCHEMA.md, and posts its report on the pull request. An error fails the check, and the pull request cannot be merged — see [How the packs are checked](SCHEMA.md#how-the-packs-are-checked) |
+| **Check OS Artifacts** | Fails when the pull request carries `.DS_Store`, `__MACOSX/`, `Thumbs.db`, editor folders or temporary files |
+| **Kalulu Voice Lines** | Compares the voice lines in `language_sounds/kalulu/` with those the game can ask for (read from Kalulu-Frontend) and posts the result; a missing recording is a reminder and never fails it |
 
 ## Media optimization
 
@@ -200,8 +232,11 @@ one attributes a tester's feedback to a pack that no longer exists.
 |---|---|
 | [Kalulu (Frontend)](https://github.com/Excello-Recherche-Education/Kalulu-Frontend) | The Godot-based reading game for children |
 | [Kalulu Prof Tool](https://github.com/Excello-Recherche-Education/Kalulu-ProfTool) | The language-pack editor these packs are made with |
-| [Kalulu Backend](https://github.com/Excello-Recherche-Education/Kalulu-Backend) | Serverless API — authentication, sync, dashboards, and data management |
-| [Kalulu Language Lambda](https://github.com/Excello-Recherche-Education/Kalulu-Language-Lambda) | Pipeline that processes language packs and updates the database |
+| [Kalulu Booklets](https://github.com/Excello-Recherche-Education/Kalulu-Booklets) | The generator of the printed reading booklets, made from these packs |
+| [Kalulu Languages Checker](https://github.com/Excello-Recherche-Education/Kalulu-Languages-Checker) | The web tool volunteer testers review the packs' recordings with |
+| [Kalulu Fonts](https://github.com/Excello-Recherche-Education/Kalulu-Fonts) | The fonts, mounted here at `fonts/` |
+| Kalulu Backend (not public yet) | Serverless API — authentication, sync, dashboards, and data management |
+| Kalulu Language Lambda (not public yet) | Pipeline that processes language packs and updates the database |
 
 ---
 
